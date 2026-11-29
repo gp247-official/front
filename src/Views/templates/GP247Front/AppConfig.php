@@ -301,14 +301,72 @@ class AppConfig extends ExtensionConfigDefault
             // the owning store is set on the banner row itself (no pivot insert).
             $modelBanner = new FrontBanner;
 
-            $modelBanner->create(['id' => $this->uuid(), 'name' => 'Banner home 1 ('.$this->configKey.')', 'image' => 'https://static.gp247.net/file/s-cart/where/large/pic1.jpg', 'target' => '_self', 'html' => '', 'status' => 1, 'type' => 'banner', 'store_id' => $storeId]);
-            $modelBanner->create(['id' => $this->uuid(), 'name' => 'Banner home 2 ('.$this->configKey.')', 'image' => 'https://static.gp247.net/file/s-cart/where/large/pic2.jpg', 'target' => '_self', 'html' => '', 'status' => 1, 'type' => 'banner', 'store_id' => $storeId]);
-            $modelBanner->create(['id' => $this->uuid(), 'name' => 'Banner breadcrumb ('.$this->configKey.')', 'image' => 'https://static.gp247.net/file/s-cart/where/large/pic3.jpg', 'target' => '_self', 'html' => '', 'status' => 1, 'type' => 'breadcrumb', 'store_id' => $storeId]);
-            $modelBanner->create(['id' => $this->uuid(), 'name' => 'Banner store ('.$this->configKey.')', 'image' => 'https://static.gp247.net/file/s-cart/where/large/pic4.jpg', 'target' => '_self', 'html' => '', 'status' => 1, 'type' => 'banner-store', 'store_id' => $storeId]);
+            foreach (self::sampleBanners() as $sort => [$name, $file, $type]) {
+                $modelBanner->create([
+                    'id' => $this->uuid(),
+                    'name' => $name.' ('.$this->configKey.')',
+                    'image' => $this->sampleBannerImage($file),
+                    'target' => '_self',
+                    'html' => '',
+                    'status' => 1,
+                    'type' => $type,
+                    // WHY sort: banners are listed by sort; equal values would show the slides in random order.
+                    'sort' => $sort,
+                    'store_id' => $storeId,
+                ]);
+            }
         } else {
             return null;
         }
     }
+    /**
+     * Sample banners a store gets when it starts using GP247Front: [name, picture in src/public/images/banner, type].
+     *
+     * WHY these pictures: the S-Cart sample catalogue is electronics, so the banners show the same kind of
+     * products. The home slider shows a banner's HTML instead of its picture, so no sample banner carries HTML.
+     *
+     * @return array<int, array{0: string, 1: string, 2: string}>
+     *
+     * @aidlc-unit system-cli
+     * @aidlc-story US-CLI-005
+     */
+    public static function sampleBanners(): array
+    {
+        return [
+            ['Banner home 1', 'front-hero-1.jpg', 'banner'],
+            ['Banner home 2', 'front-hero-2.jpg', 'banner'],
+            ['Banner breadcrumb', 'front-breadcrumb.jpg', 'breadcrumb'],
+            ['Banner store', 'front-store.jpg', 'banner-store'],
+        ];
+    }
+
+    /**
+     * Public path of a sample banner picture, copying it from the package when public/ does not have it yet.
+     *
+     * WHY the copy: the template's public assets are re-synced only when its built CSS changes, so a site set up
+     * before these pictures shipped may lack them when it adds a store. A read-only public/ just skips the copy.
+     *
+     * @param string $file Picture file name.
+     * @return string Path stored on the banner.
+     *
+     * @aidlc-unit system-cli
+     * @aidlc-story US-CLI-005
+     */
+    private function sampleBannerImage(string $file): string
+    {
+        $relative = 'GP247/Templates/'.$this->configKey.'/images/banner/'.$file;
+        $target = public_path($relative);
+        if (!is_file($target)) {
+            $source = dirname((new \ReflectionClass(\GP247\Front\FrontServiceProvider::class))->getFileName())
+                .'/public/images/banner/'.$file;
+            if (is_file($source) && (is_dir(dirname($target)) || @mkdir(dirname($target), 0755, true))) {
+                @copy($source, $target);
+            }
+        }
+
+        return '/'.$relative;
+    }
+
     private function uuid() {
         // While install template from command, cannot load helper gp247
         if(app()->runningInConsole( )) {
