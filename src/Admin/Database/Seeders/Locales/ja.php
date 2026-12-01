@@ -34,6 +34,8 @@ return [
     'admin.seo.view_sitemap' => '/sitemap.xml を表示',
     'admin.seo.rebuild_sitemap' => '今すぐサイトマップを再生成',
     'admin.seo.sitemap_rebuilt' => 'キャッシュを削除しました。サイトマップは次回アクセス時に再生成されます。',
+    'admin.seo.cache_action_sitemap' => 'サイトマップのキャッシュを削除',
+    'admin.seo.cache_action_sitemap_hint' => 'すべてのストアのサイトマップを次回アクセス時に再生成します。新しい商品・ページ・記事がサイトマップにまだ表示されない場合に使います。',
     'admin.seo.meta_og_note' => 'サイト全体のデフォルトのタイトル・説明・キーワード・OG画像は「サイト情報」画面で管理します。',
     'admin.seo.meta_og_link' => 'サイト情報へ移動',
     'admin.seo.exclude_aliases' => 'サイトマップから除外',

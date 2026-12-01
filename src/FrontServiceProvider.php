@@ -275,6 +275,17 @@ class FrontServiceProvider extends ServiceProvider
 
             $this->registerBackupDataGroups();
 
+            // "Clear sitemap cache" on the core's Performance & cache screen (US-AUI-performance-cache-screen).
+            // WHY interface_exists: front keeps booting on a core without the cache-action seam.
+            if (interface_exists(\GP247\Core\Support\Cache\CacheAction::class)) {
+                config(['gp247-config.admin.cache_actions.sitemap' => [
+                    'label' => 'admin.seo.cache_action_sitemap',
+                    'hint' => 'admin.seo.cache_action_sitemap_hint',
+                    'class' => \GP247\Front\Admin\SitemapCacheAction::class,
+                    'sort' => 20,
+                ]]);
+            }
+
             // SEO check summary in "System alerts" and gp247:doctor (US-SEO-health-alert).
             // WHY class_exists: front keeps booting on a core without the alert registry.
             if (class_exists(\GP247\Core\AdminShell\Support\AdminAlertRegistry::class)) {
