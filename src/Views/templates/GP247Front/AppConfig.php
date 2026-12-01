@@ -274,18 +274,27 @@ class AppConfig extends ExtensionConfigDefault
                     'store_id' => $storeId,
                 ];
 
-                $dataInsert[] = [
-                    'id'       => $this->uuid(),
-                    'name'     => 'Product home ('.$this->configKey.')',
-                    'position' => 'bottom',
-                    'page'     => 'front_home',
-                    'text'     => 'shop_product_home',
-                    'type'     => 'view',
-                    'sort'     => 5,
-                    'status'   => 1,
-                    'template' => $this->configKey,
-                    'store_id' => $storeId,
-                ];
+                // WHY the check: gp247/shop seeds the same "new products" block when it is
+                // installed first; two rows showed the section twice on the home page.
+                $productHomeExists = FrontLayoutBlock::where('store_id', $storeId)
+                    ->where('template', $this->configKey)
+                    ->where('page', 'front_home')
+                    ->where('text', 'shop_product_home')
+                    ->exists();
+                if (!$productHomeExists) {
+                    $dataInsert[] = [
+                        'id'       => $this->uuid(),
+                        'name'     => 'Product home ('.$this->configKey.')',
+                        'position' => 'bottom',
+                        'page'     => 'front_home',
+                        'text'     => 'shop_product_home',
+                        'type'     => 'view',
+                        'sort'     => 5,
+                        'status'   => 1,
+                        'template' => $this->configKey,
+                        'store_id' => $storeId,
+                    ];
+                }
 
                 // WHY: the "Product last view" left block is already seeded by
                 // gp247/shop (DataShopDefaultSeeder) for shop_product_detail,
