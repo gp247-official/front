@@ -347,10 +347,9 @@ class FrontPage extends Model
             // bump) invalidates every store x locale variant at once — the `database`
             // cache driver cannot wildcard-forget the old per-store/locale keys.
             $cacheKey = $storeCache.'_cache_page_'.gp247_get_locale().'_v'.gp247_cache_version('page');
-            if (!Cache::has($cacheKey)) {
-                gp247_cache_set($cacheKey, $buildForStore());
-            }
-            return Cache::get($cacheKey);
+            // WHY remember: has() then get() returns null when the key expires between the two
+            // calls (US-AUI-cache-config-hardening).
+            return Cache::remember($cacheKey, (int) (gp247_config_global('cache_time') ?: 600), $buildForStore);
         }
         return $buildForStore();
     }
