@@ -19,9 +19,25 @@ class SitemapCacheActionTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_front_registers_the_sitemap_button_on_the_cache_screen(): void
+    /**
+     * Whether the installed gp247/core has the cache-action contract (Performance & cache screen).
+     *
+     * @return bool
+     */
+    private function coreHasCacheActions(): bool
+    {
+        return interface_exists(\GP247\Core\Support\Cache\CacheAction::class);
+    }
+
+    public function test_front_registers_the_sitemap_button_only_on_a_core_with_cache_actions(): void
     {
         $entry = config('gp247-config.admin.cache_actions.sitemap');
+        if (!$this->coreHasCacheActions()) {
+            // An older core: front still boots and registers nothing.
+            $this->assertNull($entry);
+
+            return;
+        }
 
         $this->assertIsArray($entry);
         $this->assertTrue(class_exists($entry['class'] ?? ''));
@@ -30,6 +46,9 @@ class SitemapCacheActionTest extends TestCase
 
     public function test_the_sitemap_of_every_store_is_built_again_after_the_button(): void
     {
+        if (!$this->coreHasCacheActions()) {
+            $this->markTestSkipped('The installed gp247/core has no Performance & cache screen.');
+        }
         $storeIds = AdminStore::pluck('id')->map(fn ($id) => (string) $id)->all();
         $this->assertNotEmpty($storeIds);
         $before = [];
