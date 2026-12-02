@@ -3,7 +3,6 @@
 namespace GP247\Front\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Cache;
 use GP247\Core\Models\AdminStore;
 
 class FrontPage extends Model
@@ -342,16 +341,16 @@ class FrontPage extends Model
             }
             return self::$getListTitleAdmin[$storeCache];
         };
-        if (gp247_config_global('cache_status') && gp247_config_global('cache_page')) {
-            // Embed the group version so gp247_cache_clear('cache_page') (a version
-            // bump) invalidates every store x locale variant at once — the `database`
-            // cache driver cannot wildcard-forget the old per-store/locale keys.
-            $cacheKey = $storeCache.'_cache_page_'.gp247_get_locale().'_v'.gp247_cache_version('page');
-            // WHY remember: has() then get() returns null when the key expires between the two
-            // calls (US-AUI-cache-config-hardening).
-            return Cache::remember($cacheKey, (int) (gp247_config_global('cache_time') ?: 600), $buildForStore);
+        // WHY first: building the key reads the group version (one query on the database driver),
+        // and front keeps working on a core without the lookup-cache helpers.
+        if (!function_exists('gp247_cache_lookup_enabled') || !gp247_cache_lookup_enabled()) {
+            return $buildForStore();
         }
-        return $buildForStore();
+        // Embed the group version so gp247_cache_clear('cache_page') (a version
+        // bump) invalidates every store x locale variant at once — the `database`
+        // cache driver cannot wildcard-forget the old per-store/locale keys.
+        $cacheKey = $storeCache.'_cache_page_'.gp247_get_locale().'_v'.gp247_cache_version('page');
+        return gp247_cache_lookup($cacheKey, $buildForStore);
     }
 
 
