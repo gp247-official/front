@@ -4,6 +4,7 @@ namespace GP247\Front\Admin\Livewire;
 
 use GP247\Core\AdminShell\Infrastructure\HasValidationLabels;
 use GP247\Core\AdminShell\Infrastructure\ResourcePanel;
+use GP247\Core\Models\AdminStore;
 use GP247\Front\Models\FrontLayoutBlock;
 use GP247\Front\Models\FrontPage;
 use Illuminate\Contracts\View\View;
@@ -15,7 +16,7 @@ use Illuminate\Contracts\View\View;
  *
  * @aidlc-unit front-admin
  * @aidlc-story US-FADM-004
- * @aidlc-adr ADR-001, ADR-005, ADR-006, ADR-007
+ * @aidlc-adr ADR-001, ADR-005, ADR-006, ADR-007, front-admin_content-input-integrity
  */
 class LayoutBlockManager extends ResourcePanel
 {
@@ -156,8 +157,20 @@ class LayoutBlockManager extends ResourcePanel
     {
         return [
             'form.name'     => ['required', 'string', 'max:255'],
-            'form.position' => ['required', 'string', 'max:255'],
-            'form.page'     => ['required', 'array', 'min:1'],
+            // WHY: lengths follow the columns (front_layout_block.position 100, .page 200 once the page types are joined).
+            'form.position' => ['required', 'string', 'max:100'],
+            'form.page'     => ['required', 'array', 'min:1', static function (string $attribute, $value, \Closure $fail): void {
+                $pages = (array) $value;
+                // WHY: a crafted payload may nest arrays; it must be a form error, not a 500 from implode().
+                if (array_filter($pages, static fn ($page): bool => !is_string($page)) !== []) {
+                    $fail(gp247_language_render('admin.layout_block.page'));
+
+                    return;
+                }
+                if (mb_strlen(self::joinPages($pages)) > self::PAGE_MAX) {
+                    $fail(gp247_language_render('admin.layout_block.page_too_many'));
+                }
+            }],
             'form.text'     => ['required', 'string'],
             'form.type'     => ['required', 'in:html,view,page'],
             'form.sort'     => ['required', 'numeric', 'min:0'],
@@ -190,7 +203,7 @@ class LayoutBlockManager extends ResourcePanel
         $attributes = [
             'name'      => $data['name'],
             'position'  => $data['position'],
-            'page'      => in_array('*', (array) ($data['page'] ?? [])) ? '*' : implode(',', (array) ($data['page'] ?? [])),
+            'page'      => self::joinPages((array) ($data['page'] ?? [])),
             'text'      => $data['text'],
             'type'      => $data['type'],
             'sort'      => (int) ($data['sort'] ?? 0),
@@ -199,7 +212,8 @@ class LayoutBlockManager extends ResourcePanel
 
         if ($this->editingId !== null) {
             // Store (and the template bound to it) are immutable on edit (ADR 1-1).
-            FrontLayoutBlock::findOrFail($this->editingId)->update($attributes);
+            // WHY baseQuery(): write only a block of the admin's store scope.
+            $this->baseQuery()->findOrFail($this->editingId)->update($attributes);
         } else {
             // WHY: 1-1 ownership — a new block is owned by the store picked on create
             // (root admin) or the current scoped store (store-admin / switcher); bind
@@ -365,13 +379,61 @@ class LayoutBlockManager extends ResourcePanel
         return array_map(fn($alias) => ['id' => $alias, 'label' => $alias], $this->getListPageBlock());
     }
 
+    /** Longest stored page scope (front_layout_block.page is varchar 200). */
+    private const PAGE_MAX = 200;
+
+    /**
+     * The stored form of the page scope: `*` when every page is picked, else the page types joined by commas.
+     *
+     * @param array<int, string> $pages Picked page types.
+     * @return string
+     *
+     * @aidlc-unit front-admin
+     * @aidlc-story US-FADM-004
+     */
+    private static function joinPages(array $pages): string
+    {
+        return in_array('*', $pages, true) ? '*' : implode(',', $pages);
+    }
+
+    /**
+     * Template in use by each store that owns a listed block, read the way the storefront reads it
+     * (`FrontLayoutBlock::getLayout()`: the raw `template` column of the store; a deleted store renders nothing), so
+     * the list flags exactly the blocks the storefront does not render.
+     *
+     * @param iterable<FrontLayoutBlock> $rows Listed blocks.
+     * @return array<string, string> Store id => template key.
+     *
+     * @aidlc-unit front-admin
+     * @aidlc-story US-FADM-004
+     */
+    private function activeTemplatesOf(iterable $rows): array
+    {
+        $storeIds = [];
+        foreach ($rows as $row) {
+            $storeIds[(string) $row->store_id] = true;
+        }
+        if ($storeIds === []) {
+            return [];
+        }
+
+        return AdminStore::whereIn('id', array_map('strval', array_keys($storeIds)))
+            ->pluck('template', 'id')
+            ->map(static fn ($template): string => (string) $template)
+            ->mapWithKeys(static fn (string $template, $id): array => [(string) $id => $template])
+            ->all();
+    }
+
     /**
      * @return View
      */
     public function render(): View
     {
+        $rows = $this->rows();
+
         return view($this->panelView(), [
-            'rows'            => $this->rows(),
+            'rows'            => $rows,
+            'activeTemplates' => $this->activeTemplatesOf($rows),
             'types'           => ['html' => 'Html', 'view' => 'View', 'page' => 'Page'],
             'positionOptions' => $this->positionOptions(),
             'viewBlocks'      => $this->getListViewBlock(),

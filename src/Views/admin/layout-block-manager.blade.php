@@ -157,6 +157,7 @@
                     <th class="cursor-pointer px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" wire:click="setSort('position')">
                         {{ gp247_language_render('admin.layout_block.position') }} @if ($sortField === 'position')<span class="text-[10px]">{{ $sortDir === 'asc' ? '▲' : '▼' }}</span>@endif
                     </th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ gp247_language_render('admin.layout_block.template') }}</th>
                     <th class="cursor-pointer px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" wire:click="setSort('status')">
                         {{ gp247_language_render('admin.status') }} @if ($sortField === 'status')<span class="text-[10px]">{{ $sortDir === 'asc' ? '▲' : '▼' }}</span>@endif
                     </th>
@@ -173,6 +174,15 @@
                     </td>
                     <td class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">{{ $row->type }}</td>
                     <td class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">{{ $row->position }}</td>
+                    {{-- The storefront only renders blocks of the store's current template: flag the others. --}}
+                    <td class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400" data-testid="admin-layout-block-list-template">
+                        {{ filled($row->template) ? $row->template : '—' }}
+                        @if ((string) $row->template !== (string) ($activeTemplates[(string) $row->store_id] ?? ''))
+                            <div class="mt-1">
+                                <x-gp247::badge color="amber" data-testid="admin-layout-block-list-inactive-template">{{ gp247_language_render('admin.layout_block.inactive_template') }}</x-gp247::badge>
+                            </div>
+                        @endif
+                    </td>
                     <td class="px-4 py-3">
                         <x-gp247::badge :color="$row->status ? 'green' : 'gray'">{{ $row->status ? gp247_language_render('admin.active') : gp247_language_render('admin.inactive') }}</x-gp247::badge>
                     </td>

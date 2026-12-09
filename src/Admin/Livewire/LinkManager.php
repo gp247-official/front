@@ -6,6 +6,7 @@ use GP247\Core\AdminShell\Infrastructure\HasValidationLabels;
 use GP247\Core\AdminShell\Infrastructure\ResourcePanel;
 use GP247\Front\Models\FrontLink;
 use GP247\Front\Models\FrontLinkGroup;
+use GP247\Front\Support\ContentUrl;
 use Illuminate\Contracts\View\View;
 
 /**
@@ -15,7 +16,7 @@ use Illuminate\Contracts\View\View;
  *
  * @aidlc-unit front-admin
  * @aidlc-story US-FADM-003
- * @aidlc-adr ADR-001, ADR-005, ADR-006, ADR-007, multi-store_one-to-one-store-ownership
+ * @aidlc-adr ADR-001, ADR-005, ADR-006, ADR-007, multi-store_one-to-one-store-ownership, front-admin_content-input-integrity
  */
 class LinkManager extends ResourcePanel
 {
@@ -165,8 +166,11 @@ class LinkManager extends ResourcePanel
 
         return [
             'form.name'          => ['required', 'string', 'max:255'],
-            'form.group'         => ['required', 'string', 'max:255'],
-            'form.url'           => $isCollection ? ['nullable', 'string', 'max:255'] : ['required', 'string', 'max:255'],
+            // WHY: lengths follow the columns (front_link.group / .url are varchar 100) so a long value is a form error.
+            'form.group'         => ['required', 'string', 'max:100'],
+            'form.url'           => $isCollection
+                ? ['nullable', 'string', 'max:100', ContentUrl::rule()]
+                : ['required', 'string', 'max:100', ContentUrl::rule()],
             'form.target'        => $isCollection ? ['nullable', 'in:_self,_blank'] : ['required', 'in:_self,_blank'],
             'form.collection_id' => ['nullable', 'string', 'max:255'],
             'form.sort'          => ['required', 'numeric', 'min:0'],
@@ -226,7 +230,7 @@ class LinkManager extends ResourcePanel
 
         if ($this->editingId !== null) {
             // Store is immutable on edit — do NOT touch store_id (ADR 1-1).
-            $link = FrontLink::findOrFail($this->editingId);
+            $link = $this->baseQuery()->findOrFail($this->editingId);
             $link->update($attributes);
         } else {
             // WHY: 1-1 ownership — a new link is owned by the store picked on create

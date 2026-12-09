@@ -40,10 +40,13 @@ return new class extends Migration
             GP247_DB_PREFIX.'front_banner_type',
             function (Blueprint $table) {
                 $table->increments('id');
-                $table->string('code', 100)->unique();
+                $table->string('code', 100);
                 $table->string('name', 255);
                 // Store ownership: each banner type belongs to exactly one store (1-1).
                 $table->uuid('store_id')->default(1)->index();
+                // WHY: the code is unique within a store — every store needs its own `menu` / `footer` / `banner` code,
+                // because the storefront looks the code up in the store it renders (ADR front-admin_content-input-integrity).
+                $table->unique(['store_id', 'code']);
                 $table->timestamps();
 
             }
@@ -90,10 +93,13 @@ return new class extends Migration
             GP247_DB_PREFIX.'front_link_group',
             function (Blueprint $table) {
                 $table->increments('id');
-                $table->string('code', 100)->unique();
+                $table->string('code', 100);
                 $table->string('name', 255);
                 // Store ownership: each link group belongs to exactly one store (1-1).
                 $table->uuid('store_id')->default(1)->index();
+                // WHY: the code is unique within a store — every store needs its own `menu` / `footer` / `banner` code,
+                // because the storefront looks the code up in the store it renders (ADR front-admin_content-input-integrity).
+                $table->unique(['store_id', 'code']);
                 $table->timestamps();
 
             }

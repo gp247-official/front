@@ -8,6 +8,7 @@ use GP247\Core\Models\AdminLanguage;
 use GP247\Front\Admin\Livewire\Concerns\HasSeoPanel;
 use GP247\Front\Models\FrontPage;
 use GP247\Front\Models\FrontPageDescription;
+use GP247\Front\Support\MediaPath;
 use GP247\Front\Support\PageDuplicator;
 use Illuminate\Contracts\View\View;
 
@@ -21,7 +22,7 @@ use Illuminate\Contracts\View\View;
  *
  * @aidlc-unit front-admin
  * @aidlc-story US-FADM-002, US-SEO-content-meta, US-FADM-page-duplicate
- * @aidlc-adr ADR-001, ADR-005, ADR-006, ADR-007, front-admin_page-duplicate
+ * @aidlc-adr ADR-001, ADR-005, ADR-006, ADR-007, front-admin_page-duplicate, front-admin_content-input-integrity
  */
 class PageManager extends ResourcePanel
 {
@@ -215,6 +216,11 @@ class PageManager extends ResourcePanel
     {
         return array_merge([
             'form.alias'                   => ['required', 'string', 'max:100'],
+            'form.image'                   => ['nullable', 'string', 'max:255', MediaPath::rule(
+                ($store = $this->currentStore()) === null ? null : (string) $store,
+                // WHY: no eager loads — rules() runs on every field update.
+                $this->editingId === null ? null : $this->baseQuery()->setEagerLoads([])->whereKey($this->editingId)->value('image'),
+            )],
             'descriptions.*.name'          => ['required', 'string', 'max:200'],
             'descriptions.*.keyword'       => ['nullable', 'string', 'max:200'],
             'descriptions.*.description'   => ['nullable', 'string', 'max:500'],
@@ -232,6 +238,7 @@ class PageManager extends ResourcePanel
     {
         return [
             'form.alias' => 'admin.page.alias',
+            'form.image' => 'admin.page.image',
             'descriptions.*.name' => 'admin.page.title_field',
             'descriptions.*.keyword' => 'admin.page.keyword',
             'descriptions.*.description' => 'admin.page.description',
@@ -301,11 +308,16 @@ class PageManager extends ResourcePanel
             $this->editingId = (string) $page->id;
         }
 
-        // WHY: delete + reinsert the whole description set per language (legacy
-        // behaviour) so removed/renamed locales never leave stale rows.
-        $page->descriptions()->delete();
+        // WHY: replace only the rows of the languages that are switched on — the form only shows those, and text
+        // written for a language that is switched off must survive until it is switched on again. A key of another
+        // language in the payload is ignored, never written.
+        $active = array_map('strval', array_keys(AdminLanguage::getListActive()->all()));
+        $page->descriptions()->whereIn('lang', $active)->delete();
         $rows = [];
         foreach ($this->descriptions as $code => $row) {
+            if (!in_array((string) $code, $active, true)) {
+                continue;
+            }
             $fields = ['name' => '', 'keyword' => '', 'description' => '', 'content' => ''];
             foreach ($fields as $field => $default) {
                 $value = (string) ($row[$field] ?? $default);

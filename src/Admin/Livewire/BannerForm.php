@@ -7,7 +7,11 @@ use GP247\Core\AdminShell\Infrastructure\HasStoreScopeUi;
 use GP247\Core\AdminShell\Infrastructure\HasValidationLabels;
 use GP247\Front\Models\FrontBanner;
 use GP247\Front\Models\FrontBannerType;
+use GP247\Front\Admin\Livewire\Concerns\ScopesEditedRecord;
+use GP247\Front\Support\ContentUrl;
+use GP247\Front\Support\MediaPath;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 
 /**
  * Banner create/edit form (front-admin Unit) — modern port of the legacy
@@ -18,14 +22,34 @@ use Illuminate\Contracts\View\View;
  *
  * @aidlc-unit front-admin
  * @aidlc-story US-FADM-001
- * @aidlc-adr ADR-001, ADR-006, ADR-007, multi-store_one-to-one-store-ownership
+ * @aidlc-story US-FADM-store-single-owner
+ * @aidlc-adr ADR-001, ADR-006, ADR-007, multi-store_one-to-one-store-ownership, front-admin_content-input-integrity
  */
 class BannerForm extends FormComponent
 {
     use HasValidationLabels;
     use HasStoreScopeUi;
+    use ScopesEditedRecord;
+
+    /**
+     * @var string|null Id of the record being edited. Locked: only the server sets it (mount), so a save cannot be
+     *                  pointed at another record even inside the admin's own store scope.
+     */
+    #[Locked]
+    public ?string $editingId = null;
 
     protected ?string $permission = 'admin_banner';
+
+    /**
+     * @return class-string<FrontBanner> Model scoped by ScopesEditedRecord.
+     *
+     * @aidlc-unit front-admin
+     * @aidlc-story US-FADM-store-single-owner
+     */
+    protected function scopedModel(): string
+    {
+        return FrontBanner::class;
+    }
 
     /**
      * Opt into store scoping (pick a store on create, lock on edit, scope the
@@ -79,7 +103,8 @@ class BannerForm extends FormComponent
             return;
         }
 
-        $banner = FrontBanner::findOrFail($id);
+        // WHY: only a banner inside the admin's store scope opens (an id of another store is a 404).
+        $banner = $this->findScopedOrAbort($id);
         $this->editingId = (string) $banner->id;
         // Store is immutable on edit — expose it for the read-only display + to
         // scope the banner-type dropdown to the record's own store.
@@ -109,7 +134,7 @@ class BannerForm extends FormComponent
             return $this->storeContext();
         }
         if ($this->editingId !== null && $this->editingId !== '') {
-            $recStore = FrontBanner::whereKey($this->editingId)->value('store_id');
+            $recStore = $this->editedValue('store_id');
 
             return $recStore !== null ? $recStore : $this->storeContext();
         }
@@ -143,8 +168,13 @@ class BannerForm extends FormComponent
     {
         return array_merge([
             'form.name' => ['required', 'string', 'max:200'],
-            'form.url' => ['nullable', 'string', 'max:255'],
-            'form.type' => ['nullable', 'string', 'max:255'],
+            // WHY: lengths follow the columns (front_banner.url 100, .type 20) so a long value is a form error, not a DB error.
+            'form.url' => ['nullable', 'string', 'max:100', ContentUrl::rule()],
+            'form.type' => ['nullable', 'string', 'max:20'],
+            'form.image' => ['nullable', 'string', 'max:255', MediaPath::rule(
+                ($store = $this->currentStore()) === null ? null : (string) $store,
+                $this->editedValue('image'),
+            )],
             'form.target' => ['required', 'in:_self,_blank'],
             'form.sort' => ['required', 'numeric', 'min:0'],
         ], $this->storeScopeCreateRules());
@@ -170,6 +200,7 @@ class BannerForm extends FormComponent
         return [
             'form.name' => 'admin.banner.title',
             'form.url' => 'admin.banner.url',
+            'form.image' => 'admin.banner.image',
             'form.type' => 'admin.banner.type',
             'form.target' => 'admin.banner.target',
             'form.sort' => 'admin.sort',
@@ -200,7 +231,7 @@ class BannerForm extends FormComponent
 
         if ($this->editingId !== null) {
             // Store is immutable on edit — do NOT touch store_id (ADR 1-1).
-            $banner = FrontBanner::findOrFail($this->editingId);
+            $banner = $this->findScopedOrAbort($this->editingId);
             $banner->update($attributes);
         } else {
             // WHY: 1-1 ownership — a new banner is owned by the store picked on create
@@ -243,12 +274,17 @@ class BannerForm extends FormComponent
     }
 
     /**
-     * Save, then return to the list with a flash.
+     * Save (only a record inside the admin's store scope), then return to the list with a flash.
      *
      * @return void
+     *
+     * @aidlc-unit front-admin
+     * @aidlc-story US-FADM-001
+     * @aidlc-story US-FADM-store-single-owner
      */
     public function save(): void
     {
+        $this->assertEditingInScope();
         parent::save();
 
         session()->flash('gp247_admin_success', gp247_language_render('admin.save_success'));
