@@ -78,6 +78,9 @@ class FrontInstall extends GP247Command
         $recorded = \GP247\Core\Support\UpgradeMigrationBaseline::markApplied(dirname(__DIR__) . '/Admin/Database/Migrations/upgrade');
         $this->info('---------------> Front upgrade migrations recorded: ' . count($recorded));
 
+        // WHY: the upgrade migration doing this is only recorded, not run, on a fresh install.
+        \GP247\Front\Support\StaticRobotsFile::removeFrameworkDefault();
+
         //== Begin setup template default
         // Install the default template. Since modification 20260913T200309 this
         // publishes only its extension SHELL (AppConfig/Provider/Route/config/

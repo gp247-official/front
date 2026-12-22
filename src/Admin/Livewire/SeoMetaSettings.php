@@ -8,6 +8,7 @@ use GP247\Front\Controllers\SeoController;
 use GP247\Front\Library\IndexNow;
 use GP247\Front\Library\SeoContentMeta;
 use GP247\Front\Library\SeoMeta;
+use GP247\Front\Support\StaticRobotsFile;
 use Illuminate\Contracts\View\View;
 
 /**
@@ -340,6 +341,7 @@ class SeoMetaSettings extends GP247AdminComponent
     {
         return view('gp247-front-admin::seo-meta-settings', [
             'robotsMaxLength' => self::CONFIG_VALUE_MAX_LENGTH,
+            'robotsStaticFile' => StaticRobotsFile::exists(),
         ])->layout('gp247-admin::layouts.admin', ['title' => gp247_language_render('admin.seo.meta_title')]);
     }
 }

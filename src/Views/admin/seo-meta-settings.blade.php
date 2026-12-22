@@ -26,6 +26,9 @@
             <p class="{{ $hint }}" data-testid="seo-meta-explain-robots">
                 <i class="{{ $hintIcon }}"></i><span>{{ gp247_language_render('admin.seo.robots_txt_explain') }}</span>
             </p>
+            @if($robotsStaticFile)
+                <x-gp247::alert type="warning" data-testid="seo-meta-robots-static-file">{{ gp247_language_render('admin.seo.robots_static_file') }}</x-gp247::alert>
+            @endif
             <textarea
                 wire:model.live.blur="robotsTxt"
                 rows="6"

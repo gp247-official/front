@@ -6,6 +6,7 @@ use GP247\Front\Controllers\SeoController;
 use GP247\Front\Models\FrontRedirect;
 use GP247\Front\Support\SeoMetaInstaller;
 use GP247\Front\Support\SeoUrlLifecycleInstaller;
+use GP247\Front\Support\StaticRobotsFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -57,6 +58,8 @@ class SeoAudit
         'store_missing_og_image' => self::LEVEL_REVIEW,
         'no_search_verification' => self::LEVEL_REVIEW,
         'orphan_seo_rows' => self::LEVEL_REVIEW,
+        // Review, not fix: an own robots.txt file can be a deliberate choice.
+        'robots_static_file' => self::LEVEL_REVIEW,
     ];
 
     /**
@@ -172,7 +175,7 @@ class SeoAudit
     private static function check(string $code, string $store, string $lang): array
     {
         return match ($code) {
-            'robots_blocks_site' => self::flag(self::robotsBlocksSite($store)),
+            'robots_blocks_site' => self::flag(self::blocksWholeSite(self::effectiveRobots($store))),
             'content_noindex' => self::contentNoindex($store, $lang),
             'redirect_loop' => self::redirectLoops($store),
             'redirect_to_missing' => self::redirectToMissing($store),
@@ -187,6 +190,7 @@ class SeoAudit
             'store_missing_og_image' => self::flag(trim((string) gp247_store_info('og_image', '', $store)) === ''),
             'no_search_verification' => self::flag((SeoMeta::verificationCodes($store)['google'] ?? '') === ''),
             'orphan_seo_rows' => self::orphanRows(),
+            'robots_static_file' => self::flag(StaticRobotsFile::exists()),
             default => [0, []],
         };
     }
@@ -492,14 +496,31 @@ class SeoAudit
     }
 
     /**
-     * Whether robots.txt disallows the whole site for every crawler.
+     * The robots.txt rules crawlers receive: the site's own public/robots.txt when there is
+     * one (the web server answers with it first), else what the store saved, else the default.
      *
      * @param string $store
-     * @return bool
+     * @return string
+     *
+     * @aidlc-adr ADR-seo-robots-static-file
      */
-    private static function robotsBlocksSite(string $store): bool
+    private static function effectiveRobots(string $store): string
     {
-        $text = (string) gp247_config('seo.robots_txt', $store, SeoController::defaultRobots());
+        return StaticRobotsFile::content()
+            ?? (string) gp247_config('seo.robots_txt', $store, SeoController::defaultRobots());
+    }
+
+    /**
+     * Whether robots.txt rules disallow the whole site for every crawler.
+     *
+     * @param string $text robots.txt content.
+     * @return bool
+     *
+     * @aidlc-unit seo
+     * @aidlc-story US-SEO-audit
+     */
+    public static function blocksWholeSite(string $text): bool
+    {
         $forAll = false;
         foreach (preg_split('/\R/', $text) as $line) {
             $line = trim((string) preg_replace('/#.*/', '', $line));
