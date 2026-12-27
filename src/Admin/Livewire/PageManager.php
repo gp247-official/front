@@ -52,7 +52,7 @@ class PageManager extends ResourcePanel
     public array $descriptions = [];
 
     /**
-     * `content` holds admin-authored rich HTML (TinyMCE, via `<x-gp247::rich-editor>`)
+     * `content` holds admin-authored rich HTML (rich-text editor, via `<x-gp247::rich-editor>`)
      * that must survive persist() as-is. `$descriptions` is a page-specific
      * property (not the shared HasMultilingualDescriptions::$desc), so it is not
      * covered by ResourcePanel::$richFields — sanitize it explicitly here instead

@@ -27,8 +27,7 @@ class CheckActive
      */
     public function handle($request, Closure $next)
     {
-        // WHY robots.txt is let through: search engines read a 5xx on it as "the whole site is off limits".
-        if (gp247_store_info('active') != '0' || $request->routeIs('front.robots')) {
+        if (gp247_store_info('active') != '0' || $this->staysOpen($request)) {
             return $next($request);
         }
 
@@ -40,6 +39,30 @@ class CheckActive
         }
 
         return $this->maintenanceResponse();
+    }
+
+    /**
+     * Whether this page is registered as open during maintenance.
+     *
+     * WHY robots.txt always is: search engines read a 5xx on it as "the whole site is off limits".
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return bool
+     *
+     * @aidlc-story US-SEO-maintenance-payment-open
+     */
+    private function staysOpen($request): bool
+    {
+        if ($request->routeIs('front.robots')) {
+            return true;
+        }
+        foreach ((array) config('gp247-config.front.maintenance_open_routes', []) as $entry) {
+            if (is_string($entry) ? $request->routeIs($entry) : (is_callable($entry) && $entry($request) === true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -61,16 +84,19 @@ class CheckActive
     }
 
     /**
-     * @return string Reminder bar shown to a signed-in admin.
+     * @return string Reminder bar shown to a signed-in admin, with the store's own note.
      */
     private function maintenanceNote(): string
     {
+        $note = trim((string) gp247_store_info('maintain_note'));
+        $note = $note !== '' ? '<p style="margin: 0; text-align: center; background: #d3d3d3; color: #333; padding: 0 5px 8px;">' . e($note, false) . '</p>' : '';
+
         return '<h1 style="color: #956b6b;
         text-align: center;
         font-size: 25px;
         background: #d3d3d3;
         padding: 5px !important;
-        line-height: 30px;">Maintenance Mode</h1>';
+        line-height: 30px;">Maintenance Mode</h1>' . $note;
     }
 
     /**

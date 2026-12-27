@@ -37,7 +37,7 @@ class LayoutBlockManager extends ResourcePanel
     protected bool $keepStateOnSave = true;
 
     /**
-     * `text` carries admin-authored rich HTML (TinyMCE, type=html) or a raw view
+     * `text` carries admin-authored rich HTML (rich-text editor, type=html) or a raw view
      * name (type=view) — either way it must survive save() unescaped. See
      * ResourcePanel::$richFields.
      *

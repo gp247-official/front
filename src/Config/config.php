@@ -110,6 +110,12 @@ return [
         // this registry every plugin that wanted to show something on a product
         // page had to have each site edit its template by hand.
         'plugin_hooks' => [],
+        // Pages that stay open while the store is in maintenance (US-SEO-maintenance-payment-open).
+        // Each entry is a route name or pattern ('payment_request.*'), or a callable
+        // [Class, 'method'] given the request and answering true to let it through.
+        // Appended by packages and plugins from their own Provider.php. Meant for payments
+        // already on their way; everything else keeps answering 503.
+        'maintenance_open_routes' => ['front.robots'],
         // Storefront blocks contributed by a plugin, for the LayoutBlock screen.
         // Shape: ['<block name>' => '<view key>'], e.g.
         //   ['product_flash_sale' => 'Plugins/ProductFlashSale::blocks.product_flash_sale']

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\File;
  *
  * @aidlc-unit seo
  * @aidlc-story US-SEO-maintenance-status
+ * @aidlc-story US-SEO-maintenance-payment-open
  * @aidlc-adr ADR-seo-indexing-signals
  */
 class MaintenanceStatusTest extends TestCase
@@ -105,6 +106,39 @@ class MaintenanceStatusTest extends TestCase
     }
 
     /** Switch the current store to maintenance; the transaction rolls it back. */
+    public function test_only_registered_pages_stay_open_during_maintenance(): void
+    {
+        \Illuminate\Support\Facades\Route::middleware('check.active')->group(function (): void {
+            \Illuminate\Support\Facades\Route::get('/zz-open', fn () => 'zz open')->name('zz.open.page');
+            \Illuminate\Support\Facades\Route::get('/zz-asked', fn () => 'zz asked')->name('zz.asked');
+            \Illuminate\Support\Facades\Route::get('/zz-shut', fn () => 'zz shut')->name('zz.shut');
+        });
+        app('router')->getRoutes()->refreshNameLookups();
+        config(['gp247-config.front.maintenance_open_routes' => ['zz.open.*', [self::class, 'opensAsked']]]);
+        $this->closeStore();
+
+        $this->get('/zz-open')->assertOk()->assertSee('zz open');
+        $this->get('/zz-asked')->assertOk()->assertSee('zz asked');
+        $this->get('/zz-shut')->assertStatus(503);
+        $this->get('/robots.txt')->assertOk();
+    }
+
+    public static function opensAsked(\Illuminate\Http\Request $request): bool
+    {
+        return $request->routeIs('zz.asked');
+    }
+
+    public function test_the_reminder_bar_of_the_admin_shows_the_note_of_the_store(): void
+    {
+        $this->closeStore();
+        \GP247\Core\Models\AdminStoreDescription::query()->where('store_id', config('app.storeId'))->update(['maintain_note' => 'ZZ back at <b>noon</b>']);
+        self::clearAdminStoreCache();
+
+        $bar = (new \ReflectionMethod(\GP247\Front\Middleware\CheckActive::class, 'maintenanceNote'))->invoke(new \GP247\Front\Middleware\CheckActive());
+
+        $this->assertStringContainsString('ZZ back at &lt;b&gt;noon&lt;/b&gt;', $bar);
+    }
+
     private function closeStore(): void
     {
         AdminStore::query()->whereKey(config('app.storeId'))->update(['active' => 0]);
