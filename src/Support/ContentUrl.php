@@ -21,7 +21,8 @@ final class ContentUrl
      * Every Unicode control, format, separator and space character is dropped before comparing: browsers ignore
      * whitespace inside a scheme (`java\tscript:` still runs), and the save boundary (`gp247_text_plain`) strips C1
      * controls and trims no-break spaces AFTER validation, so `java\u{85}script:` would otherwise be stored as
-     * `javascript:`. A value that is not valid UTF-8 is treated as a script URL (fail closed). Case is ignored.
+     * `javascript:`. HTML entities (`javascript&#58;…`) are read as the browser reads them. A value that is not valid
+     * UTF-8 is treated as a script URL (fail closed). Case is ignored.
      *
      * @param string $url URL as typed by the admin.
      * @return bool True for a `javascript:`, `vbscript:` or `data:` URL.
@@ -32,7 +33,9 @@ final class ContentUrl
      */
     public static function isScriptScheme(string $url): bool
     {
-        $stripped = preg_replace('/[\p{C}\p{Z}\s]+/u', '', $url);
+        // An entity already in the text is printed as it is, and the browser decodes it in the `href`.
+        $decoded = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $stripped = preg_replace('/[\p{C}\p{Z}\s]+/u', '', $decoded);
         if ($stripped === null) {
             return true;
         }
