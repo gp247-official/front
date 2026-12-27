@@ -139,7 +139,7 @@ class FrontStoreScopeTest extends TestCase
 
     public function test_layout_block_create_assigns_picked_store_and_locks_on_edit(): void
     {
-        $this->asUser(slugs: ['admin_layout_block']);
+        $this->asUser(administrator: true);
         $store = $this->makeStore();
         $name = 'ZZ Block ' . substr(uniqid(), -6);
 

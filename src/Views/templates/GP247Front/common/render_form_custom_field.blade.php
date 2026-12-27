@@ -103,7 +103,8 @@
                 @default
                     {{-- text, number, date, month, week, time, email, password, url, color --}}
                     <input id="{{ $keyField }}" type="{{ $field->option ?: 'text' }}" name="{{ $inputName }}"
-                        value="{!! gp247_form_render_escape($currentScalar) !!}" @required($required) class="{{ $inputClass }}">
+                        value="{!! gp247_form_render_escape($field->option === 'password' ? '' : $currentScalar) !!}" @required($required && !($field->option === 'password' && ($fields[$code]['text'] ?? '') !== '')) class="{{ $inputClass }}"
+                        @if ($field->option === 'password' && ($fields[$code]['text'] ?? '') !== '') placeholder="••••••••" autocomplete="new-password" @endif>
             @endswitch
 
             @if ($hasError)

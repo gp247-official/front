@@ -2,12 +2,14 @@
 
 namespace GP247\Front\Admin\Livewire;
 
+use GP247\Core\AdminShell\Domain\AdminUserContract;
 use GP247\Core\AdminShell\Infrastructure\FormComponent;
 use GP247\Core\AdminShell\Infrastructure\HasStoreScopeUi;
 use GP247\Core\AdminShell\Infrastructure\HasValidationLabels;
+use GP247\Core\Support\StaffHtml;
+use GP247\Front\Admin\Livewire\Concerns\ScopesEditedRecord;
 use GP247\Front\Models\FrontBanner;
 use GP247\Front\Models\FrontBannerType;
-use GP247\Front\Admin\Livewire\Concerns\ScopesEditedRecord;
 use GP247\Front\Support\ContentUrl;
 use GP247\Front\Support\MediaPath;
 use Illuminate\Contracts\View\View;
@@ -217,6 +219,8 @@ class BannerForm extends FormComponent
         // crafted Livewire payload could still submit another store's type code,
         // so reject a cross-store reference server-side (RISK-TECH-store-same-store-ref).
         $this->assertSameStoreType($data);
+        $stored = $this->editingId !== null ? (string) $this->findScopedOrAbort($this->editingId)->html : '';
+        $data['html'] = StaffHtml::accept((string) ($data['html'] ?? ''), $stored, app(AdminUserContract::class)->isAdministrator(), 'form.html');
 
         $attributes = [
             'image' => $data['image'] ?? '',

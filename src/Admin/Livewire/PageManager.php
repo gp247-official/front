@@ -2,9 +2,11 @@
 
 namespace GP247\Front\Admin\Livewire;
 
+use GP247\Core\AdminShell\Domain\AdminUserContract;
 use GP247\Core\AdminShell\Infrastructure\HasValidationLabels;
 use GP247\Core\AdminShell\Infrastructure\ResourcePanel;
 use GP247\Core\Models\AdminLanguage;
+use GP247\Core\Support\StaffHtml;
 use GP247\Front\Admin\Livewire\Concerns\HasSeoPanel;
 use GP247\Front\Models\FrontPage;
 use GP247\Front\Models\FrontPageDescription;
@@ -270,6 +272,25 @@ class PageManager extends ResourcePanel
     }
 
     /**
+     * Staff may format a page, not run code in it (administrators may). Before anything is written.
+     *
+     * @return void
+     * @throws \Illuminate\Validation\ValidationException
+     *
+     * @aidlc-story US-CMP-staff-html-no-active-content
+     */
+    private function checkStaffHtml(): void
+    {
+        $administrator = app(AdminUserContract::class)->isAdministrator();
+        $stored = $this->editingId !== null ? $this->baseQuery()->findOrFail($this->editingId)->descriptions()->get()->keyBy('lang') : collect();
+        foreach ($this->descriptions as $code => $row) {
+            foreach (self::RICH_DESCRIPTION_FIELDS as $field) {
+                $this->descriptions[$code][$field] = StaffHtml::accept((string) ($row[$field] ?? ''), (string) ($stored[$code]->{$field} ?? ''), $administrator, "descriptions.$code.$field");
+            }
+        }
+    }
+
+    /**
      * Save the record itself; the SEO panel is saved right after, in the same
      * transaction (persistWithSeo, ADR-seo-content-meta-table).
      *
@@ -278,6 +299,8 @@ class PageManager extends ResourcePanel
      */
     private function persistContent(array $data): void
     {
+        $this->checkStaffHtml();
+
         // WHY: mirror legacy — when alias is blank, derive it from the first
         // active language title, slugify and cap at 100 chars.
         $alias = $data['alias'] ?? '';
@@ -321,8 +344,9 @@ class PageManager extends ResourcePanel
             $fields = ['name' => '', 'keyword' => '', 'description' => '', 'content' => ''];
             foreach ($fields as $field => $default) {
                 $value = (string) ($row[$field] ?? $default);
-                // WHY: rich HTML fields keep their markup (raw); plain-text fields are XSS-cleaned.
-                $fields[$field] = in_array($field, self::RICH_DESCRIPTION_FIELDS, true) ? $value : gp247_text_plain($value);
+                // WHY: rich HTML fields keep their markup (checked by checkStaffHtml()); plain-text fields are XSS-cleaned.
+                $fields[$field] = in_array($field, self::RICH_DESCRIPTION_FIELDS, true)
+                    ? $value : gp247_text_plain($value);
             }
             $rows[] = array_merge(['page_id' => $page->id, 'lang' => $code], $fields);
         }

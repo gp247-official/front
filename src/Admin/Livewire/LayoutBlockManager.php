@@ -2,12 +2,14 @@
 
 namespace GP247\Front\Admin\Livewire;
 
+use GP247\Core\AdminShell\Domain\AdminUserContract;
 use GP247\Core\AdminShell\Infrastructure\HasValidationLabels;
 use GP247\Core\AdminShell\Infrastructure\ResourcePanel;
 use GP247\Core\Models\AdminStore;
 use GP247\Front\Models\FrontLayoutBlock;
 use GP247\Front\Models\FrontPage;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Layout block manager — two-panel screen (form left, list right) following the
@@ -200,6 +202,15 @@ class LayoutBlockManager extends ResourcePanel
      */
     protected function persist(array $data): void
     {
+        // WHY: an HTML block is printed on every page as typed, scripts included — that is what it is
+        // for — so only an administrator writes one or turns one into something else.
+        $current = $this->editingId !== null ? (string) $this->baseQuery()->findOrFail($this->editingId)->type : '';
+        if (in_array('html', [$data['type'], $current], true) && !app(AdminUserContract::class)->isAdministrator()) {
+            throw ValidationException::withMessages([
+                'form.type' => gp247_language_quickly('admin.setting_administrator_only', 'Only an administrator can change this.'),
+            ]);
+        }
+
         $attributes = [
             'name'      => $data['name'],
             'position'  => $data['position'],

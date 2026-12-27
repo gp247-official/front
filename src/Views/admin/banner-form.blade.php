@@ -52,7 +52,7 @@
             </div>
 
             {{-- HTML content (rich text) --}}
-            <x-gp247::rich-editor model="form.html" type="banner" :label="gp247_language_render('admin.banner.html')" />
+            <x-gp247::rich-editor model="form.html" type="banner" :label="gp247_language_render('admin.banner.html')" :error="$errors->first('form.html')" />
 
             {{-- Status --}}
             <x-gp247::checkbox :label="gp247_language_render('admin.active')" wire:model="form.status" value="1" />

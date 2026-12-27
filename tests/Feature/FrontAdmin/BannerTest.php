@@ -107,6 +107,18 @@ class BannerTest extends TestCase
         $this->assertSame('ZZ Edited Banner', FrontBanner::find($row->id)->name);
     }
 
+    /** @aidlc-story US-CMP-staff-html-no-active-content */
+    public function test_staff_cannot_put_code_in_the_banner_text(): void
+    {
+        $this->asUser(slugs: ['admin_banner']);
+        $row = $this->makeBanner(['name' => 'ZZ Html Banner']);
+
+        Livewire::test(BannerForm::class, ['id' => $row->id])->set('form.html', '<p onclick="x()">a</p>')->call('save')->assertHasErrors('form.html');
+        Livewire::test(BannerForm::class, ['id' => $row->id])->set('form.html', '<p><b>a</b></p>')->call('save')->assertHasNoErrors();
+
+        $this->assertSame('<p><b>a</b></p>', FrontBanner::find($row->id)->html);
+    }
+
     public function test_delete_removes_row(): void
     {
         $this->asUser(slugs: ['admin_banner']);

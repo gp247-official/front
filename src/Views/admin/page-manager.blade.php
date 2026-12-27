@@ -66,7 +66,8 @@
 
                     <x-gp247::rich-editor model="descriptions.{{ $code }}.content" type="page"
                         data-testid="admin-page-content-{{ $code }}"
-                        :label="gp247_language_render('admin.page.content')" />
+                        :label="gp247_language_render('admin.page.content')"
+                        :error="$errors->first('descriptions.'.$code.'.content')" />
                 </div>
             @endforeach
 

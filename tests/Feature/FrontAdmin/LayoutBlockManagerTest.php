@@ -43,7 +43,7 @@ class LayoutBlockManagerTest extends TestCase
 
     public function test_lists_existing_blocks(): void
     {
-        $this->asUser(slugs: ['admin_layout_block']);
+        $this->asUser(administrator: true);
         $this->makeBlock(['name' => 'ZZ List Block']);
 
         Livewire::test(LayoutBlockManager::class)->assertSee('ZZ List Block');
@@ -51,7 +51,7 @@ class LayoutBlockManagerTest extends TestCase
 
     public function test_creates_block(): void
     {
-        $this->asUser(slugs: ['admin_layout_block']);
+        $this->asUser(administrator: true);
 
         Livewire::test(LayoutBlockManager::class)
             ->set('form.name', 'ZZ Created Block')
@@ -75,7 +75,7 @@ class LayoutBlockManagerTest extends TestCase
 
     public function test_create_requires_fields_and_valid_type(): void
     {
-        $this->asUser(slugs: ['admin_layout_block']);
+        $this->asUser(administrator: true);
 
         Livewire::test(LayoutBlockManager::class)
             ->set('form.name', '')
@@ -97,7 +97,7 @@ class LayoutBlockManagerTest extends TestCase
 
     public function test_edit_loads_and_updates(): void
     {
-        $this->asUser(slugs: ['admin_layout_block']);
+        $this->asUser(administrator: true);
         $row = $this->makeBlock(['name' => 'ZZ Edit Block']);
 
         Livewire::test(LayoutBlockManager::class, ['id' => $row->id])
@@ -109,9 +109,24 @@ class LayoutBlockManagerTest extends TestCase
         $this->assertSame('ZZ Edited Block', FrontLayoutBlock::find($row->id)->name);
     }
 
+    /** @aidlc-story US-CMP-staff-html-no-active-content */
+    public function test_staff_manage_blocks_but_not_html_ones(): void
+    {
+        $html = $this->makeBlock(['name' => 'ZZ Html Block', 'text' => '<script>mine()</script>']);
+        $view = $this->makeBlock(['name' => 'ZZ View Block', 'type' => 'view', 'text' => 'zz_view']);
+        $this->asUser(slugs: ['admin_layout_block']);
+
+        Livewire::test(LayoutBlockManager::class, ['id' => $html->id])->set('form.type', 'view')->set('form.text', 'zz_other')->call('save')->assertHasErrors('form.type');
+        Livewire::test(LayoutBlockManager::class, ['id' => $view->id])->set('form.type', 'html')->set('form.text', '<script>x()</script>')->call('save')->assertHasErrors('form.type');
+        Livewire::test(LayoutBlockManager::class, ['id' => $view->id])->set('form.sort', 7)->call('save')->assertHasNoErrors();
+
+        $this->assertSame('<script>mine()</script>', $html->fresh()->text);
+        $this->assertSame(['view', 7], [$view->fresh()->type, (int) $view->fresh()->sort]);
+    }
+
     public function test_delete_removes_row(): void
     {
-        $this->asUser(slugs: ['admin_layout_block']);
+        $this->asUser(administrator: true);
         $row = $this->makeBlock(['name' => 'ZZ Delete Block']);
 
         Livewire::test(LayoutBlockManager::class)->call('delete', $row->id);

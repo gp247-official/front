@@ -98,6 +98,43 @@ class PageManagerTest extends TestCase
         $this->assertTrue($row->descriptions()->where('name', 'ZZ Created Page')->exists());
     }
 
+    /** @aidlc-story US-CMP-staff-html-no-active-content */
+    public function test_staff_format_a_page_but_code_in_it_is_refused_with_its_name(): void
+    {
+        $page = $this->makePage();
+        $code = (string) array_key_first(AdminLanguage::getListActive()->all());
+        $content = fn () => (string) FrontPageDescription::where('page_id', $page->id)->where('lang', $code)->value('content');
+        $save = fn (string $html) => Livewire::test(PageManager::class, ['id' => $page->id])->set("descriptions.$code.content", $html)->call('save');
+        $this->asUser(slugs: ['admin_page']);
+
+        foreach (['<script>alert(1)</script>' => 'script', '<img src="/a.png" onerror="x()">' => 'onerror', '<a href="javascript:x()">a</a>' => 'javascript',
+            '<div x-data="{}" x-init="x()">a</div>' => 'x-', '<iframe src="https://maps.example/x"></iframe>' => 'iframe', '<form action="/x"><input name="a"></form>' => 'form'] as $html => $named) {
+            $screen = $save($html)->assertHasErrors("descriptions.$code.content");
+            $this->assertStringContainsString($named, $screen->errors()->first("descriptions.$code.content"));
+        }
+        $this->assertSame('', $content());
+
+        $save('<h2 class="big" style="color:#ff0000">Hi</h2><p>a <strong>b</strong></p><iframe src="https://www.youtube.com/embed/abc"></iframe>')->assertHasNoErrors();
+        $this->assertStringContainsString('<strong>b</strong>', $content());
+        $this->assertStringContainsString('youtube.com/embed/abc', $content());
+    }
+
+    /** @aidlc-story US-CMP-staff-html-no-active-content */
+    public function test_an_administrator_embeds_anything_and_staff_can_still_edit_the_rest_of_that_page(): void
+    {
+        $page = $this->makePage();
+        $code = (string) array_key_first(AdminLanguage::getListActive()->all());
+        $map = '<iframe src="https://maps.example/x"></iframe><script>widget()</script>';
+        $this->asUser(administrator: true);
+        Livewire::test(PageManager::class, ['id' => $page->id])->set("descriptions.$code.content", $map)->call('save')->assertHasNoErrors();
+
+        $this->asUser(slugs: ['admin_page']);
+        Livewire::test(PageManager::class, ['id' => $page->id])->set("descriptions.$code.name", 'ZZ new title')->call('save')->assertHasNoErrors();
+
+        $row = FrontPageDescription::where('page_id', $page->id)->where('lang', $code)->first();
+        $this->assertSame(['ZZ new title', $map], [$row->name, $row->content]);
+    }
+
     public function test_create_requires_alias_and_name(): void
     {
         $this->asUser(slugs: ['admin_page']);
