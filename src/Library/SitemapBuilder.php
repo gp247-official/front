@@ -650,7 +650,9 @@ class SitemapBuilder
             ->join($storeAdm->getTable(), $storeAdm->getTable() . '.id', $model->getTable() . '.store_id')
             ->where($model->getTable() . '.store_id', $this->storeId)
             ->where($storeAdm->getTable() . '.status', 1)
-            ->where($model->getTable() . '.status', 1);
+            ->where($model->getTable() . '.status', 1)
+            // Its page answers 404 until it is approved (US-SEO-sitemap-approved-products).
+            ->where($model->getTable() . '.approve', 1);
 
         return $this->withoutNoindex($query, 'product', $model->getTable())
             ->orderBy($model->getTable() . '.id')
