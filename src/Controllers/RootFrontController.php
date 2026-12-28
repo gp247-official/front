@@ -74,7 +74,7 @@ class RootFrontController extends Controller
     public function emailSubscribe(Request $request)
     {
         $validator = $request->validate([
-            'subscribe_email' => 'required|email',
+            'subscribe_email' => 'required|email|max:150',
             ], [
             'subscribe_email.required' => gp247_language_render('validation.required'),
             'subscribe_email.email'    => gp247_language_render('validation.email'),

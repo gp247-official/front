@@ -158,24 +158,25 @@ class DataFrontDefaultSeeder extends Seeder
             'status' => 1,
         ]);
 
+        // Neutral text any store can keep until its owner writes a real one.
         $descriptionsAbout = [
             'vi' => [
-                'name' => 'Giới thiệu về GP247',
-                'keyword' => 'giới thiệu GP247, giải pháp website miễn phí, doanh nghiệp',
-                'description' => 'GP247 - Giải pháp website miễn phí dành cho doanh nghiệp',
-                'content' => 'Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'
+                'name' => 'Giới thiệu',
+                'keyword' => 'giới thiệu, về chúng tôi',
+                'description' => 'Giới thiệu về cửa hàng của chúng tôi',
+                'content' => '<p>Cảm ơn bạn đã ghé thăm cửa hàng của chúng tôi.</p><p>Chúng tôi chọn sản phẩm cẩn thận, giao hàng nhanh và luôn sẵn sàng hỗ trợ bạn. Nếu có câu hỏi, hãy liên hệ với chúng tôi qua trang Liên hệ.</p>'
             ],
             'en' => [
-                'name' => 'About GP247',
-                'keyword' => 'about GP247, free website solutions, business',
-                'description' => 'GP247 - Free website solutions for businesses',
-                'content' => 'Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'
+                'name' => 'About us',
+                'keyword' => 'about us, our store',
+                'description' => 'About our store',
+                'content' => '<p>Thank you for visiting our store.</p><p>We choose our products with care, ship quickly and are always happy to help. If you have a question, please write to us from the Contact page.</p>'
             ],
             'ja' => [
-                'name' => 'GP247 について',
-                'keyword' => 'GP247 について, 無料ウェブサイトソリューション, ビジネス',
-                'description' => 'GP247 - 企業向けの無料ウェブサイトソリューション',
-                'content' => 'Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'
+                'name' => '当店について',
+                'keyword' => '当店について, ショップ紹介',
+                'description' => '当店のご紹介',
+                'content' => '<p>ご来店いただきありがとうございます。</p><p>商品を丁寧に選び、迅速にお届けし、いつでもご相談をお受けしています。ご質問はお問い合わせページからお気軽にご連絡ください。</p>'
             ]
         ];
 
@@ -260,7 +261,7 @@ class DataFrontDefaultSeeder extends Seeder
     }
 
     /**
-     * Default menu and footer links; the first menu link points at the declared product.
+     * Default menu links (the footer starts empty: its pages do not exist yet); the first menu link points at the declared product.
      *
      * @return array<int, array{name: string, url: string, target: string, group: string, sort: int, status: int}>
      *
@@ -287,23 +288,6 @@ class DataFrontDefaultSeeder extends Seeder
                 'url' => 'route_front::front.page.detail:alias__about',
                 'target' => '_self', 
                 'group' => 'menu', // menu main
-                'sort' => 2,
-                'status' => 1,
-            ],
-            // Footer links
-            [
-                'name' => 'Privacy Policy',
-                'url' => '#',
-                'target' => '_self',
-                'group' => 'footer', // footer main
-                'sort' => 1,
-                'status' => 1,
-            ],
-            [
-                'name' => 'Terms of Use',
-                'url' => '#',
-                'target' => '_self',
-                'group' => 'footer', // footer main
                 'sort' => 2,
                 'status' => 1,
             ],
