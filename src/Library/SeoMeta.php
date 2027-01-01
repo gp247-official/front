@@ -443,7 +443,8 @@ class SeoMeta
     }
 
     /**
-     * Build a schema.org/Product JSON-LD string.
+     * Build a schema.org/Product JSON-LD string. A store that hides its prices
+     * (`product_price` off) gets no Offer: the block is public page source.
      *
      * @param string      $name         Product name.
      * @param string      $url          Canonical product URL.
@@ -497,6 +498,13 @@ class SeoMeta
             ],
         ];
 
+        $hidesPrice = self::hidesPrices();
+        if ($hidesPrice) {
+            unset($data['offers']);
+            $price = '';
+            $priceValidUntil = null;
+        }
+
         if ($imageUrl !== null && $imageUrl !== '') {
             $data['image'] = $imageUrl;
         }
@@ -512,10 +520,26 @@ class SeoMeta
         $context = SeoJsonLdExtenders::productContext($price, $currency, $url);
         if ($context !== null) {
             $data = SeoJsonLdExtenders::extend(SeoJsonLdExtenders::PRODUCT, $data, $context);
-            $data['offers'] = SeoJsonLdExtenders::extend(SeoJsonLdExtenders::OFFER, $data['offers'], $context);
+            if (!$hidesPrice) {
+                $data['offers'] = SeoJsonLdExtenders::extend(SeoJsonLdExtenders::OFFER, $data['offers'], $context);
+            }
         }
 
         return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+    }
+
+    /**
+     * Whether the shop of this store hides its prices. WHY compared with a default: a site
+     * without the shop has no such setting, and a plugin's own product page keeps its Offer.
+     *
+     * @return bool
+     *
+     * @aidlc-unit seo
+     * @aidlc-story US-SEO-005
+     */
+    private static function hidesPrices(): bool
+    {
+        return !gp247_config('product_price', config('app.storeId'), 1);
     }
 
     /**
